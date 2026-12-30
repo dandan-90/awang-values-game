@@ -685,8 +685,13 @@ class Level2{
     }
   }
   dropTreasure(x,z,idx){
-    const t=T2[idx],gm=buildGem(t.color);gm.g.position.set(x,1.6,z);gm.g.scale.setScalar(1.15);this.group.add(gm.g);
-    this.drops.push({...t,idx,obj:gm,life:14});
+    const t=T2[idx],gm=buildGem(t.color);
+    // 掉落在阿旺可达范围内（敌人在远处被击落，不能直接沿用敌机坐标）
+    const gx=clamp(this.px+(x-this.px)*.35+(Math.random()-.5)*4,-16,16);
+    const gz=clamp(this.pz-5-Math.random()*3,-4,10);
+    gm.g.position.set(gx,1.6,gz);gm.g.scale.setScalar(1.2);this.group.add(gm.g);
+    this.drops.push({...t,idx,obj:gm,life:26});
+    this.showMsg('宝物掉落：'+t.name+'！靠近即可吸取');
   }
   update(dt,inp){
     gt+=0; // 全局时钟在外层更新
@@ -771,12 +776,14 @@ class Level2{
       if(Math.hypot(b.m.position.x-this.px,b.m.position.z-this.pz)<1.1){this.hurt();this.group.remove(b.m);b.m.geometry.dispose();this.ebullets.splice(i,1);continue}
       if(b.m.position.z>16||Math.abs(b.m.position.x)>30){this.group.remove(b.m);b.m.geometry.dispose();this.ebullets.splice(i,1)}
     }
-    // 宝物掉落
+    // 宝物掉落（自动向阿旺磁吸，保证一定追得上）
     for(let i=this.drops.length-1;i>=0;i--){
       const d=this.drops[i];d.life-=dt;
       d.obj.g.rotation.y+=dt*2;d.obj.ring.rotation.z+=dt*2;
+      const dx=this.px-d.obj.g.position.x,dz=this.pz-d.obj.g.position.z,dd=Math.hypot(dx,dz)||1;
+      if(dd>1.6){const sp=dd<12?13:6.5;d.obj.g.position.x+=dx/dd*sp*dt;d.obj.g.position.z+=dz/dd*sp*dt}
       d.obj.g.position.y=1.6+Math.sin(gt*3+i)*.25;
-      if(Math.hypot(d.obj.g.position.x-this.px,d.obj.g.position.z-this.pz)<1.9){
+      if(dd<2.4){
         this.tc[d.idx]=true;this.col++;sfxCollect();burst(d.obj.g.position,d.color,20,6);
         this.activate(d);this.showMsg('获得宝物：'+d.name+'！'+d.skill);
         this.group.remove(d.obj.g);this.drops.splice(i,1);continue;
